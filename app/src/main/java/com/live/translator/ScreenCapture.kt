@@ -38,15 +38,19 @@ class ScreenCapture(context: Context, private val projection: MediaProjection) {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader.surface, null, Handler(Looper.getMainLooper())
             )
-            val image = reader.acquireLatestImage() ?: run {
+            var image = reader.acquireLatestImage()
+            if (image == null) {
                 Thread.sleep(600)
-                reader.acquireLatestImage()
-            } ?: return null
+                image = reader.acquireLatestImage()
+            }
+            if (image == null || image.planes.isEmpty()) return null
             val plane = image.planes[0]
             val buffer = plane.buffer
             val pixelStride = plane.rowStride
             val rowPadding = pixelStride - w * 4
-            val bmp = Bitmap.createBitmap(w + rowPadding / 4, h, Bitmap.Config.ARGB_8888)
+            val bmp = try {
+                Bitmap.createBitmap(w + rowPadding / 4, h, Bitmap.Config.ARGB_8888)
+            } catch (e: Exception) { image.close(); return null }
             bmp.copyPixelsFromBuffer(buffer)
             image.close()
             result = if (rowPadding == 0) bmp else Bitmap.createBitmap(bmp, 0, 0, w, h)

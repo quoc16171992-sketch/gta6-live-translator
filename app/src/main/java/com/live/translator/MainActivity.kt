@@ -34,6 +34,19 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            initUI(savedInstanceState)
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "onCreate failed", e)
+            try {
+                val tv = android.widget.TextView(this)
+                tv.text = "Lỗi khởi tạo app: ${e.message}\n\nHãy gỡ và cài lại bản mới nhất."
+                setContentView(tv)
+            } catch (_: Exception) { /* ignore */ }
+        }
+    }
+
+    private fun initUI(savedInstanceState: Bundle?) {
         prefs = getSharedPreferences("translator", MODE_PRIVATE)
 
         val root = android.widget.LinearLayout(this).apply {
@@ -97,9 +110,14 @@ class MainActivity : Activity() {
             0 -> 3L; 1 -> 5L; 2 -> 8L; else -> 10L
         }
 
-        val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        pendingSeconds = seconds
-        startActivityForResult(mgr.createScreenCaptureIntent(), REQ_CAPTURE)
+        try {
+            val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            pendingSeconds = seconds
+            startActivityForResult(mgr.createScreenCaptureIntent(), REQ_CAPTURE)
+        } catch (e: Exception) {
+            android.util.Log.e("MainActivity", "createScreenCaptureIntent failed", e)
+            status.text = "Lỗi mở hộp thoại chụp màn hình: ${e.message}"
+        }
     }
 
     private var pendingSeconds = 5L
@@ -119,10 +137,16 @@ class MainActivity : Activity() {
                 putExtra(OverlayService.EXTRA_API_KEY, prefs.getString("api_key", ""))
                 putExtra(OverlayService.EXTRA_TARGET_LANG, "Vietnamese")
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(svc)
-            } else {
-                startService(svc)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(svc)
+                } else {
+                    startService(svc)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("MainActivity", "startForegroundService failed", e)
+                status.text = "Lỗi khởi động service: ${e.message}"
+                return
             }
             status.text = "Đang chạy. Mở game cloud lên — bản dịch sẽ hiện ở góc màn hình."
         }

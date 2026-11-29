@@ -76,13 +76,25 @@ class OverlayService : Service() {
         }
 
         if (projection == null && data != null) {
-            val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            projection = mgr.getMediaProjection(resultCode, data)
-            capture = ScreenCapture(this, projection!!)
+            try {
+                val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                projection = mgr.getMediaProjection(resultCode, data)
+                capture = ScreenCapture(this, projection!!)
+            } catch (e: Exception) {
+                android.util.Log.e("OverlayService", "getMediaProjection failed", e)
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
 
-        startForegroundNotification()
-        createOverlay()
+        try {
+            startForegroundNotification()
+            createOverlay()
+        } catch (e: Exception) {
+            android.util.Log.e("OverlayService", "onStartCommand init failed", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (!running) {
             running = true
             handler = Handler(Looper.getMainLooper())
@@ -113,17 +125,25 @@ class OverlayService : Service() {
     private fun setStatus(msg: String) = runOnUi { statusText?.text = msg }
 
     private fun startForegroundNotification() {
-        val channelId = "live_translator"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(channelId, "Live Translator", NotificationManager.IMPORTANCE_LOW)
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+        try {
+            val channelId = "live_translator"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(channelId, "Live Translator", NotificationManager.IMPORTANCE_LOW)
+                (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+            }
+            val n = Notification.Builder(this, channelId)
+                .setContentTitle("Đang dịch trực tiếp")
+                .setContentText("Overlay đang chạy trên game")
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(1, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            } else {
+                startForeground(1, n)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("OverlayService", "startForeground failed", e)
         }
-        val n = Notification.Builder(this, channelId)
-            .setContentTitle("Đang dịch trực tiếp")
-            .setContentText("Overlay đang chạy trên game")
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .build()
-        startForeground(1, n)
     }
 
     private fun createOverlay() {
